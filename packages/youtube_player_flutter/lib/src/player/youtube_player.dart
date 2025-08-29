@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../enums/thumbnail_quality.dart';
@@ -192,6 +193,8 @@ class _YoutubePlayerState extends State<YoutubePlayer> {
 
   late double _aspectRatio;
   bool _initialLoad = true;
+  bool _hasHiddenControlsOnFirstPlay = false;
+  Timer? _controlsTimer;
 
   @override
   void initState() {
@@ -217,13 +220,37 @@ class _YoutubePlayerState extends State<YoutubePlayer> {
         controller.updateValue(
           controller.value.copyWith(isControlsVisible: true),
         );
+        // If autoPlay is enabled, start timer to hide controls after controlsTimeout
+        if (controller.flags.autoPlay) {
+          _controlsTimer?.cancel();
+          _controlsTimer = Timer(widget.controlsTimeOut, () {
+            if (mounted && controller.value.isPlaying && controller.value.isControlsVisible) {
+              controller.updateValue(
+                controller.value.copyWith(isControlsVisible: false),
+              );
+              _hasHiddenControlsOnFirstPlay = true;
+            }
+          });
+        }
       }
+    }
+    // Hide controls when play starts if controlsVisibleAtStart was set (only once) and not autoPlay
+    if (controller.flags.controlsVisibleAtStart && 
+        !controller.flags.autoPlay &&
+        !_hasHiddenControlsOnFirstPlay &&
+        controller.value.isPlaying && 
+        controller.value.isControlsVisible) {
+      _hasHiddenControlsOnFirstPlay = true;
+      controller.updateValue(
+        controller.value.copyWith(isControlsVisible: false),
+      );
     }
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _controlsTimer?.cancel();
     controller.removeListener(listener);
     super.dispose();
   }
